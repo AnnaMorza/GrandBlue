@@ -1,0 +1,45 @@
+<!DOCTYPE html>
+<html lang="ru">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Grand Blue</title>
+    <link rel="stylesheet" href="../style.css">
+
+    <link rel="prefetch" href="profile.html">
+    <link rel="prefetch" href="main_screen.html">
+</head>
+
+<body>
+
+    <div class="container">
+
+        <div class="header">
+            <div class="logo">Grand Blue</div>
+            <div class="profile" onclick="location.href='profile.html'">
+                <img src="../images/mask.svg" alt="Profile">
+            </div>
+        </div>
+
+        <label class="upload-area" for="imageInput">
+            <span id="placeholder">
+                Click or drag the photo
+            </span>
+            <img id="preview" style="display:none;">
+        </label>
+
+        <input type="file" id="imageInput" accept="image/*">
+
+        <div class="buttons">
+            <button class="download" id="downloadBtn" disabled>
+                Download
+            </button>
+        </div>
+
+    </div>
+
+    <script src="../script.js"></script>
+</body>
+
+</html>
