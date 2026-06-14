@@ -1,0 +1,44 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Profile</title>
+    <link rel="stylesheet" href="style.css">
+    <link rel="prefetch" href="index.html">
+</head>
+<body>
+    <div class="container">
+        <div class="header">
+            <button class="back-btn" onclick="location.href='index.html'">
+                &larr;
+            </button>
+            <div class="logo">Grand Blue</div>
+            <div class="profile-circle"></div>
+        </div>
+
+        <div class="profile-card">
+            <div class="user-info">
+                <h2 id="profile-username">Loading...</h2>
+                <p id="profile-email">...</p>
+            </div>
+        </div>
+
+        <div class="stats">
+            <div class="stat">
+                <h2 id="profile-tier">Free</h2>
+                <p>Account Status</p>
+            </div>
+            <div class="divider"></div>
+            <div class="stat">
+                <h2>60 / min</h2>
+                <p>Rate Limit</p>
+            </div>
+        </div>
+
+        <button class="logout-btn" id="logoutBtn">LOG OUT</button>
+    </div>
+
+    <script src="script.js"></script>
+</body>
+</html>
