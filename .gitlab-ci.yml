@@ -1,11 +1,10 @@
 stages:
-  - build
+  - deploy
 
 touch-hello-world:
-  stage: build
-  image: alpine:latest
+  stage: deploy
   rules:
     - if: $CI_COMMIT_BRANCH == "main" && $CI_PIPELINE_SOURCE == "push"
   script:
-    - touch "$CI_PROJECT_DIR/hello-world.txt"
-    - ls -la "$CI_PROJECT_DIR"
+    - chmod +x ./deploy.sh
+    - ./deploy.sh

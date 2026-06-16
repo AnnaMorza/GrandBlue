@@ -1,10 +1,6 @@
 #!/bin/bash
 set -e
 
-set -a
-source .env
-set +a
-
 DB_DIR="pg"
 
 usage() {
@@ -50,4 +46,5 @@ postgres --single -D $DB_DIR "$DB_NAME" <<EOF
 GRANT ALL ON SCHEMA public TO $DB_USER;
 EOF
 echo "Run with: postgres -D $DB_DIR"
-echo "Connection url: postgresql+asyncpg://$DB_USER:$DB_PASSWORD@/$DB_NAME?host=$PWD/$DB_DIR/pg_socket"
+echo "Connection url: postgresql+asyncpg://$DB_USER:$DB_PASSWORD@/$DB_NAME?host=$(realpath $DB_DIR)/pg_socket"
+
