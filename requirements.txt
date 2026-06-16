@@ -1,0 +1,14 @@
+bcrypt
+httpx
+uvicorn
+fastapi
+sqlmodel
+python-dotenv
+asyncpg
+python-multipart
+pillow
+torch>=2.0.0
+torchvision>=0.15.0
+numpy>=1.21.0
+onnx>=1.14.0
+onnxruntime>=1.15.0

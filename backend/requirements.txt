@@ -1,9 +1,0 @@
- bcrypt
- httpx
- uvicorn
- fastapi
- sqlmodel
- python-dotenv
- asyncpg
- python-multipart
- pillow
