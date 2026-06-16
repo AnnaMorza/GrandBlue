@@ -6,6 +6,9 @@ ml/snapshots/
 *.pth
 .DS_Store
 
+# backend
+test.db
+
 # Byte-compiled / optimized / DLL files
 __pycache__/
 *.py[codz]
