@@ -1,0 +1,12 @@
+[Unit]
+Description=GrandBlueMlEndpoint
+After=network.target
+
+[Service]
+WorkingDirectory=$PWD
+ExecStart=$PYTHON_PATH $PWD/main.py
+EnvironmentFile=$ENV_FILE
+Restart=always
+
+[Install]
+WantedBy=default.target

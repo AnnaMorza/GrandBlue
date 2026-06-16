@@ -1,16 +1,49 @@
-const imageInput = document.getElementById('imageInput');
-const preview = document.getElementById('preview');
-const placeholder = document.getElementById('placeholder');
-const downloadBtn = document.getElementById('downloadBtn');
+const BACKEND_URL = 'http://10.93.27.18:80' // hardcoded for now
 
-let currentImageData = null;
+// --------------------------------------------------------
+// GLOBAL UI FLOW & ACTIVE SESSION DETECTION
+// --------------------------------------------------------
+document.addEventListener("DOMContentLoaded", () => {
+    // Check if user is logged in to change the main navigation asset
+    const navProfileZone = document.getElementById('nav-profile-zone');
+    if (navProfileZone) {
+        fetch(`${BACKEND_URL}/users/profile`, { credentials: 'include' })
+            .then(res => res.ok ? res.json() : null)
+            .then(user => {
+                if (user) {
+                    navProfileZone.innerHTML = `
+                        <div class="profile" onclick="location.href='profile.html'" style="display: flex; align-items: center; justify-content: center; background: white; border-radius: 50%; width: 45px; height: 45px; cursor: pointer; color: #063E64; font-weight: bold;">
+                            ${user.username.substring(0, 2).toUpperCase()}
+                        </div>`;
+                }
+            }).catch(() => {/* Fallback silently to login link */});
+    }
 
-if (downloadBtn) {
+    // Initialize Image Processing Page Logic
+    initImageWorkspace();
+
+    // Initialize Auth Form Page Logic
+    initAuthForms();
+
+    // Initialize Profile Page Logic
+    initProfileWorkspace();
+});
+
+// --------------------------------------------------------
+// IMAGE PROCESSING PIPELINE
+// --------------------------------------------------------
+function initImageWorkspace() {
+    const imageInput = document.getElementById('imageInput');
+    const preview = document.getElementById('preview');
+    const placeholder = document.getElementById('placeholder');
+    const downloadBtn = document.getElementById('downloadBtn');
+    let currentImageDataUrl = null;
+
+    if (!imageInput || !downloadBtn) return;
+
     downloadBtn.innerHTML = '<span class="btn-text">Download</span><div class="spinner"></div>';
-}
 
-if (imageInput && preview && placeholder) {
-    imageInput.addEventListener('change', e => {
+    imageInput.addEventListener('change', async e => {
         const file = e.target.files[0];
         if (!file) return;
 
@@ -21,43 +54,51 @@ if (imageInput && preview && placeholder) {
 
         downloadBtn.classList.add('loading');
         downloadBtn.disabled = true;
-        
         const btnText = downloadBtn.querySelector('.btn-text');
         btnText.textContent = 'Processing...';
 
-        const reader = new FileReader();
-        
-        reader.onload = function(event) {
-            setTimeout(() => {
-                downloadBtn.classList.remove('loading');
-                downloadBtn.disabled = false;
-                btnText.textContent = '✓ Ready to Download';
-                
-                preview.src = event.target.result;
-                preview.style.display = 'block';
-                placeholder.style.display = 'none';
-                
-                currentImageData = event.target.result;
-            }, 2000);
-        };
-        
-        reader.onerror = function() {
-            alert('Error loading image');
-            downloadBtn.classList.remove('loading');
-            downloadBtn.disabled = true;
-            btnText.textContent = 'Download';
-        };
-        
-        reader.readAsDataURL(file);
-    });
-}
+        const formData = new FormData();
+        formData.append('file', file);
 
-if (downloadBtn) {
+        try {
+            const response = await fetch(`${BACKEND_URL}/image/process`, {
+                method: 'POST',
+                body: formData,
+                credentials: 'include' 
+            });
+
+            if (!response.ok) {
+                if (response.status === 429) {
+                    throw new Error('Rate limit reached! Register or log in to clear restrictions.');
+                }
+                throw new Error('Machine Learning pipeline failed to process image.');
+            }
+
+            const imageBlob = await response.blob();
+            if (currentImageDataUrl) URL.revokeObjectURL(currentImageDataUrl);
+            currentImageDataUrl = URL.createObjectURL(imageBlob);
+
+            preview.src = currentImageDataUrl;
+            preview.style.display = 'block';
+            placeholder.style.display = 'none';
+            
+            downloadBtn.disabled = false;
+            btnText.textContent = '✓ Ready to Download';
+
+        } catch (error) {
+            alert(error.message);
+            btnText.textContent = 'Upload Failed';
+            downloadBtn.disabled = true;
+        } finally {
+            downloadBtn.classList.remove('loading');
+        }
+    });
+
     downloadBtn.addEventListener('click', () => {
-        if (currentImageData) {
+        if (currentImageDataUrl) {
             const link = document.createElement('a');
-            link.href = currentImageData;
-            link.download = 'grandblue_image.png';
+            link.href = currentImageDataUrl;
+            link.download = 'processed_image.png';
             document.body.appendChild(link);
             link.click();
             document.body.removeChild(link);
@@ -66,23 +107,25 @@ if (downloadBtn) {
             const originalText = btnText.textContent;
             btnText.textContent = '✓ Downloaded!';
             setTimeout(() => {
-                if (currentImageData) {
-                    btnText.textContent = originalText;
-                }
+                if (currentImageDataUrl) btnText.textContent = originalText;
             }, 2000);
         }
     });
 }
 
-const tabBtns = document.querySelectorAll('.tab-btn');
-const loginForm = document.getElementById('login-form');
-const registerForm = document.getElementById('register-form');
+// --------------------------------------------------------
+// AUTHENTICATION TAB ROUTING & INTERFACE HANDLERS
+// --------------------------------------------------------
+function initAuthForms() {
+    const tabBtns = document.querySelectorAll('.tab-btn');
+    const loginForm = document.getElementById('login-form');
+    const registerForm = document.getElementById('register-form');
 
-if (tabBtns.length > 0 && loginForm && registerForm) {
+    if (!loginForm || !registerForm) return;
+
     tabBtns.forEach(btn => {
         btn.addEventListener('click', () => {
             const tab = btn.dataset.tab;
-            
             tabBtns.forEach(b => b.classList.remove('active'));
             btn.classList.add('active');
             
@@ -96,30 +139,79 @@ if (tabBtns.length > 0 && loginForm && registerForm) {
         });
     });
 
-    loginForm.addEventListener('submit', (e) => {
+    loginForm.addEventListener('submit', async (e) => {
         e.preventDefault();
-        const email = document.getElementById('login-email').value;
+        const username = document.getElementById('login-username').value;
         const password = document.getElementById('login-password').value;
         
-        if (email.trim() !== '' && password.trim() !== '') {
-            console.log('Login:', { email, password });
+        try {
+            const response = await fetch(`${BACKEND_URL}/auth/login`, {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({ username: username, password: password }),
+                credentials: 'include'
+            });
+
+            if (!response.ok) throw new Error('Invalid username or password.');
             window.location.href = 'profile.html';
-        } else {
-            alert('Please fill in all fields');
+        } catch (error) {
+            alert(error.message);
         }
     });
 
-    registerForm.addEventListener('submit', (e) => {
+    registerForm.addEventListener('submit', async (e) => {
         e.preventDefault();
-        const login = document.getElementById('reg-login').value;
+        const username = document.getElementById('reg-login').value;
         const email = document.getElementById('reg-email').value;
         const password = document.getElementById('reg-password').value;
         
-        if (login.trim() !== '' && email.trim() !== '' && password.trim() !== '') {
-            console.log('Register:', { login, email, password });
-            window.location.href = 'profile.html';
-        } else {
-            alert('Please fill in all fields');
+        try {
+            const response = await fetch(`${BACKEND_URL}/auth/register`, {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({ username, email, password })
+            });
+
+            if (!response.ok) throw new Error('Registration details rejected.');
+
+            alert('Registration Successful! Logging you in...');
+            
+            const loginResp = await fetch(`${BACKEND_URL}/auth/login`, {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({ username, password }),
+                credentials: 'include'
+            });
+
+            if (loginResp.ok) window.location.href = 'profile.html';
+        } catch (error) {
+            alert(error.message);
         }
+    });
+}
+
+// --------------------------------------------------------
+// USER PROFILE MANAGEMENT
+// --------------------------------------------------------
+function initProfileWorkspace() {
+    if (!window.location.pathname.endsWith('profile.html')) return;
+
+    fetch(`${BACKEND_URL}/users/profile`, { credentials: 'include' })
+        .then(res => {
+            if (!res.ok) throw new Error('Not logged in');
+            return res.json();
+        })
+        .then(data => {
+            document.getElementById('profile-username').textContent = data.username;
+            document.getElementById('profile-email').textContent = data.email;
+            document.getElementById('profile-tier').textContent = "Premium Verified";
+        })
+        .catch(() => {
+            window.location.href = 'auth.html';
+        });
+
+    document.getElementById('logoutBtn')?.addEventListener('click', async () => {
+        await fetch(`${BACKEND_URL}/auth/logout`, { method: 'POST', credentials: 'include' });
+        window.location.href = 'index.html';
     });
 }
