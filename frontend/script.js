@@ -1,4 +1,5 @@
-const BACKEND_URL = 'http://10.93.27.18:80' // hardcoded for now
+//const BACKEND_URL = 'http://10.93.27.18:80' // hardcoded for now
+const BACKEND_URL = 'http://127.0.0.1:8080'
 // --------------------------------------------------------
 // GLOBAL UI FLOW & ACTIVE SESSION DETECTION
 // --------------------------------------------------------
