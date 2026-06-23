@@ -1,5 +1,4 @@
 const BACKEND_URL = 'http://10.93.27.18:80' // hardcoded for now
-
 // --------------------------------------------------------
 // GLOBAL UI FLOW & ACTIVE SESSION DETECTION
 // --------------------------------------------------------
@@ -37,25 +36,117 @@ function initImageWorkspace() {
     const preview = document.getElementById('preview');
     const placeholder = document.getElementById('placeholder');
     const downloadBtn = document.getElementById('downloadBtn');
-    let currentImageDataUrl = null;
+    const sliderContainer = document.getElementById('slider-container');
+    const imageBefore = document.getElementById('image-before');
+    const imageAfter = document.getElementById('image-after');
+    const sliderLine = document.getElementById('slider-line');
+    const uploadArea = document.querySelector('.upload-area');
+    
+    let originalFile = null;
+    let processedUrl = null;
+    let originalUrl = null;
 
     if (!imageInput || !downloadBtn) return;
 
-    downloadBtn.innerHTML = '<span class="btn-text">Download</span><div class="spinner"></div>';
+    function initSlider() {
+        if (!sliderLine) return;
+        
+        const container = sliderLine.parentElement;
+        let isDragging = false;
 
-    imageInput.addEventListener('change', async e => {
-        const file = e.target.files[0];
+        function updateSlider(x) {
+            const rect = container.getBoundingClientRect();
+            let percent = (x - rect.left) / rect.width;
+            percent = Math.max(0, Math.min(1, percent));
+            
+            const percentStr = (percent * 100) + '%';
+            imageAfter.style.clipPath = `inset(0 ${100 - percent * 100}% 0 0)`;
+            sliderLine.style.left = percentStr;
+        }
+
+        sliderLine.addEventListener('mousedown', (e) => {
+            isDragging = true;
+            e.preventDefault();
+        });
+
+        document.addEventListener('mousemove', (e) => {
+            if (!isDragging) return;
+            updateSlider(e.clientX);
+        });
+
+        document.addEventListener('mouseup', () => {
+            isDragging = false;
+        });
+
+        sliderLine.addEventListener('touchstart', (e) => {
+            isDragging = true;
+            e.preventDefault();
+        });
+
+        document.addEventListener('touchmove', (e) => {
+            if (!isDragging) return;
+            updateSlider(e.touches[0].clientX);
+        });
+
+        document.addEventListener('touchend', () => {
+            isDragging = false;
+        });
+    }
+
+    function resetUploadArea() {
+        placeholder.style.display = 'block';
+        preview.style.display = 'none';
+        preview.src = '';
+        sliderContainer.style.display = 'none';
+        
+        imageBefore.src = '';
+        imageAfter.src = '';
+        
+        const btnText = downloadBtn.querySelector('.btn-text');
+        if (btnText) {
+            btnText.textContent = 'Download';
+        }
+        downloadBtn.disabled = true;
+        downloadBtn.classList.remove('loading');
+        
+        imageInput.value = '';
+        
+        if (processedUrl) {
+            URL.revokeObjectURL(processedUrl);
+            processedUrl = null;
+        }
+        if (originalUrl) {
+            URL.revokeObjectURL(originalUrl);
+            originalUrl = null;
+        }
+    }
+
+    // ===== FILE =====
+    async function processFile(file) {
         if (!file) return;
-
+        
         if (!file.type.startsWith('image/')) {
             alert('Please select an image file');
             return;
         }
 
-        downloadBtn.classList.add('loading');
-        downloadBtn.disabled = true;
+        if (originalUrl) URL.revokeObjectURL(originalUrl);
+        originalUrl = URL.createObjectURL(file);
+        
+        imageBefore.src = originalUrl;
+        
+        placeholder.style.display = 'block';
+        
+        sliderContainer.style.display = 'none';
+        
+        originalFile = file;
+
         const btnText = downloadBtn.querySelector('.btn-text');
-        btnText.textContent = 'Processing...';
+        if (btnText) {
+            btnText.textContent = 'Processing...';
+        }
+        downloadBtn.disabled = true;
+        downloadBtn.classList.add('loading');
 
         const formData = new FormData();
         formData.append('file', file);
@@ -75,42 +166,74 @@ function initImageWorkspace() {
             }
 
             const imageBlob = await response.blob();
-            if (currentImageDataUrl) URL.revokeObjectURL(currentImageDataUrl);
-            currentImageDataUrl = URL.createObjectURL(imageBlob);
+            if (processedUrl) URL.revokeObjectURL(processedUrl);
+            processedUrl = URL.createObjectURL(imageBlob);
 
-            preview.src = currentImageDataUrl;
-            preview.style.display = 'block';
-            placeholder.style.display = 'none';
+            imageAfter.src = processedUrl;
+            
+            sliderContainer.style.display = 'block';
+            
+            initSlider();
             
             downloadBtn.disabled = false;
-            btnText.textContent = '✓ Ready to Download';
+            if (btnText) {
+                btnText.textContent = '✓ Ready to Download';
+            }
 
         } catch (error) {
             alert(error.message);
-            btnText.textContent = 'Upload Failed';
+            if (btnText) {
+                btnText.textContent = 'Upload Failed';
+            }
             downloadBtn.disabled = true;
+            
+            placeholder.style.display = 'block';
         } finally {
             downloadBtn.classList.remove('loading');
         }
+    }
+
+    // ===== FILE CHOOSE =====
+    imageInput.addEventListener('change', async e => {
+        const file = e.target.files[0];
+        if (!file) return;
+        await processFile(file);
     });
 
+    // ===== CONTAINER CLICK =====
+    if (uploadArea) {
+        uploadArea.addEventListener('click', function(e) {
+            if (e.target === uploadArea || e.target === placeholder || e.target.closest('.upload-area')) {
+                if (sliderContainer.style.display === 'block' || preview.style.display === 'block') {
+                    resetUploadArea();
+                }
+                imageInput.click();
+            }
+        });
+    }
+
+    // ===== DOWNLOAD BUTTON =====
     downloadBtn.addEventListener('click', () => {
-        if (currentImageDataUrl) {
+        if (processedUrl) {
             const link = document.createElement('a');
-            link.href = currentImageDataUrl;
+            link.href = processedUrl;
             link.download = 'processed_image.png';
             document.body.appendChild(link);
             link.click();
             document.body.removeChild(link);
             
             const btnText = downloadBtn.querySelector('.btn-text');
-            const originalText = btnText.textContent;
-            btnText.textContent = '✓ Downloaded!';
-            setTimeout(() => {
-                if (currentImageDataUrl) btnText.textContent = originalText;
-            }, 2000);
+            if (btnText) {
+                const originalText = btnText.textContent;
+                btnText.textContent = '✓ Downloaded!';
+                setTimeout(() => {
+                    if (processedUrl) btnText.textContent = originalText;
+                }, 2000);
+            }
         }
     });
+
+    window.resetUploadArea = resetUploadArea;
 }
 
 // --------------------------------------------------------
@@ -215,3 +338,18 @@ function initProfileWorkspace() {
         window.location.href = 'index.html';
     });
 }
+
+
+
+// ===== LINK BUTTON =====
+document.addEventListener('DOMContentLoaded', () => {
+    const linkBtn = document.getElementById('linkBtn');
+    if (linkBtn) {
+        linkBtn.addEventListener('click', () => {
+            const appLink = 'https://gitlab.pg.innopolis.university/d.chegaev/grandblue/-/jobs/163449/artifacts/file/android/app/build/outputs/apk/release/app-release.apk';
+            
+            window.open(appLink, '_blank');
+            
+        });
+    }
+});
